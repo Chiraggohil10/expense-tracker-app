@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   RefreshControl,
@@ -104,6 +104,7 @@ export default function AuditHistoryScreen() {
   const [fetching, setFetching] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const hasLoadedRef = useRef(false);
 
   const loadUsers = useCallback(async () => {
     try {
@@ -148,6 +149,7 @@ export default function AuditHistoryScreen() {
         showToast(getErrorMessage(error, 'Failed to load audit history'), 'error');
       } finally {
         setInitialLoading(false);
+        hasLoadedRef.current = true;
         setFetching(false);
         setRefreshing(false);
         setLoadingMore(false);
@@ -164,8 +166,8 @@ export default function AuditHistoryScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      loadAuditLogs(1, false, !initialLoading);
-    }, [loadAuditLogs, initialLoading])
+      loadAuditLogs(1, false, hasLoadedRef.current);
+    }, [loadAuditLogs])
   );
 
   const userOptions = useMemo(

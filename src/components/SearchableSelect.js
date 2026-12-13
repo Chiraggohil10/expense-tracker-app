@@ -1,7 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
-  KeyboardAvoidingView,
+  Keyboard,
   Modal,
   Platform,
   Pressable,
@@ -16,7 +16,7 @@ import Icon from 'react-native-vector-icons/Ionicons';
 import { colors } from '../utils/theme';
 
 /**
- * Clean Bottom Sheet searchable dropdown selector with icons and keyboard avoidance.
+ * Clean Bottom Sheet searchable dropdown selector with icons and blink-free keyboard handling.
  */
 export default function SearchableSelect({
   label,
@@ -34,6 +34,31 @@ export default function SearchableSelect({
   const insets = useSafeAreaInsets();
   const [visible, setVisible] = useState(false);
   const [search, setSearch] = useState('');
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  useEffect(() => {
+    if (!visible) {
+      setKeyboardHeight(0);
+      return undefined;
+    }
+
+    const showEvent =
+      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent =
+      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+
+    const showSub = Keyboard.addListener(showEvent, (e) => {
+      setKeyboardHeight(e?.endCoordinates?.height || 0);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, [visible]);
 
   const selectedItem = useMemo(
     () => items.find((item) => item.value === selectedValue),
@@ -56,14 +81,21 @@ export default function SearchableSelect({
     : placeholder;
 
   function closeSheet() {
+    Keyboard.dismiss();
     setVisible(false);
     setSearch('');
+    setKeyboardHeight(0);
   }
 
   function handlePick(value) {
     closeSheet();
     onSelect(value);
   }
+
+  const bottomPad =
+    keyboardHeight > 0
+      ? keyboardHeight + 12
+      : Math.max(insets.bottom + 14, 22);
 
   return (
     <View style={styles.wrapper}>
@@ -99,17 +131,9 @@ export default function SearchableSelect({
         navigationBarTranslucent
         onRequestClose={closeSheet}
       >
-        <KeyboardAvoidingView
-          style={styles.backdrop}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        >
+        <View style={styles.backdrop}>
           <Pressable style={styles.backdropDismiss} onPress={closeSheet} />
-          <View
-            style={[
-              styles.sheetCard,
-              { paddingBottom: Math.max(insets.bottom + 14, 20) },
-            ]}
-          >
+          <View style={[styles.sheetCard, { paddingBottom: bottomPad }]}>
             <View style={styles.handle} />
 
             <View style={styles.sheetHeader}>
@@ -204,7 +228,7 @@ export default function SearchableSelect({
               }}
             />
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </Modal>
     </View>
   );
@@ -257,7 +281,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
-    maxHeight: '76%',
+    maxHeight: '80%',
     paddingHorizontal: 18,
     paddingTop: 10,
   },
@@ -316,7 +340,7 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   list: {
-    maxHeight: 360,
+    maxHeight: 320,
   },
   optionRow: {
     flexDirection: 'row',

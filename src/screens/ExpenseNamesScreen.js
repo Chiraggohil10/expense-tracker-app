@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -40,9 +41,31 @@ export default function ExpenseNamesScreen({ route }) {
   const [editingItem, setEditingItem] = useState(null);
   const [editValue, setEditValue] = useState('');
   const [updating, setUpdating] = useState(false);
+  const [modalKbHeight, setModalKbHeight] = useState(0);
 
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    if (!editingItem) {
+      setModalKbHeight(0);
+      return undefined;
+    }
+    const showEvent =
+      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent =
+      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, (e) => {
+      setModalKbHeight(e?.endCoordinates?.height || 0);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setModalKbHeight(0);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, [editingItem]);
 
   const loadBusinesses = useCallback(async () => {
     try {
@@ -282,10 +305,7 @@ export default function ExpenseNamesScreen({ route }) {
         navigationBarTranslucent
         onRequestClose={() => setEditingItem(null)}
       >
-        <KeyboardAvoidingView
-          style={styles.modalBackdrop}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        >
+        <View style={styles.modalBackdrop}>
           <Pressable
             style={styles.modalDismiss}
             onPress={() => setEditingItem(null)}
@@ -293,7 +313,12 @@ export default function ExpenseNamesScreen({ route }) {
           <View
             style={[
               styles.modalSheet,
-              { paddingBottom: Math.max(insets.bottom + 14, 22) },
+              {
+                paddingBottom:
+                  modalKbHeight > 0
+                    ? modalKbHeight + 12
+                    : Math.max(insets.bottom + 14, 22),
+              },
             ]}
           >
             <View style={styles.handle} />
@@ -327,7 +352,7 @@ export default function ExpenseNamesScreen({ route }) {
               />
             </View>
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </Modal>
 
       <ConfirmDialog

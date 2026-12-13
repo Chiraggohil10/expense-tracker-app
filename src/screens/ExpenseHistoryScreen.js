@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   RefreshControl,
@@ -54,6 +54,7 @@ export default function ExpenseHistoryScreen({ navigation }) {
   const [fetching, setFetching] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const hasLoadedRef = useRef(false);
 
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -125,6 +126,7 @@ export default function ExpenseHistoryScreen({ navigation }) {
         showToast(getErrorMessage(error, 'Failed to load expenses'), 'error');
       } finally {
         setInitialLoading(false);
+        hasLoadedRef.current = true;
         setFetching(false);
         setRefreshing(false);
         setLoadingMore(false);
@@ -141,8 +143,8 @@ export default function ExpenseHistoryScreen({ navigation }) {
 
   useFocusEffect(
     useCallback(() => {
-      loadExpenses(1, false, !initialLoading);
-    }, [loadExpenses, initialLoading])
+      loadExpenses(1, false, hasLoadedRef.current);
+    }, [loadExpenses])
   );
 
   const businessOptions = useMemo(

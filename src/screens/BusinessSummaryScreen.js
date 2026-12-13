@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   RefreshControl,
   ScrollView,
@@ -47,6 +47,7 @@ export default function BusinessSummaryScreen() {
   const [initialLoading, setInitialLoading] = useState(true);
   const [fetching, setFetching] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const hasLoadedRef = useRef(false);
 
   const loadFilterOptions = useCallback(async () => {
     try {
@@ -107,6 +108,7 @@ export default function BusinessSummaryScreen() {
         showToast(getErrorMessage(error, 'Failed to load summary'), 'error');
       } finally {
         setInitialLoading(false);
+        hasLoadedRef.current = true;
         setFetching(false);
         setRefreshing(false);
       }
@@ -122,8 +124,8 @@ export default function BusinessSummaryScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      loadSummaries(!initialLoading);
-    }, [loadSummaries, initialLoading])
+      loadSummaries(hasLoadedRef.current);
+    }, [loadSummaries])
   );
 
   const businessOptions = useMemo(
