@@ -4,6 +4,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { businessApi, expenseApi, expenseNameApi } from '../api/endpoints';
 import { useAuth } from '../context/AuthContext';
+import { useBusiness } from '../context/BusinessContext';
 import { useToast } from '../context/ToastContext';
 import KeyboardScreen from '../components/KeyboardScreen';
 import SearchableSelect from '../components/SearchableSelect';
@@ -16,6 +17,7 @@ import { cardShadow, colors } from '../utils/theme';
 
 export default function AddExpenseScreen({ navigation, route }) {
   const { user } = useAuth();
+  const { selectedBusinessId } = useBusiness();
   const { showToast } = useToast();
 
   const editingExpense = route?.params?.expense || null;
@@ -57,6 +59,9 @@ export default function AddExpenseScreen({ navigation, route }) {
         if (prev && list.some((b) => b._id === prev)) {
           return prev;
         }
+        if (!isEditing && selectedBusinessId && list.some((b) => b._id === selectedBusinessId)) {
+          return selectedBusinessId;
+        }
         return list.length > 0 ? list[0]._id : '';
       });
     } catch (error) {
@@ -64,40 +69,26 @@ export default function AddExpenseScreen({ navigation, route }) {
     } finally {
       setLoading(false);
     }
-  }, [showToast]);
+  }, [isEditing, selectedBusinessId, showToast]);
 
-  const loadExpenseNames = useCallback(
-    async (bizId) => {
-      if (!bizId) {
-        setExpenseNames([]);
-        return;
-      }
-      try {
-        const res = await expenseNameApi.list({ businessId: bizId });
-        const list = res.expenseNames || [];
-        setExpenseNames(list);
-        setExpenseNameId((prev) =>
-          prev && list.some((n) => n._id === prev) ? prev : ''
-        );
-      } catch (error) {
-        showToast(getErrorMessage(error, 'Failed to load expense names'), 'error');
-      }
-    },
-    [showToast]
-  );
+  const loadExpenseNames = useCallback(async () => {
+    try {
+      const res = await expenseNameApi.list();
+      const list = res.expenseNames || [];
+      setExpenseNames(list);
+      setExpenseNameId((prev) =>
+        prev && list.some((n) => n._id === prev) ? prev : ''
+      );
+    } catch (error) {
+      showToast(getErrorMessage(error, 'Failed to load expense names'), 'error');
+    }
+  }, [showToast]);
 
   useFocusEffect(
     useCallback(() => {
       loadBusinesses();
-    }, [loadBusinesses])
-  );
-
-  useFocusEffect(
-    useCallback(() => {
-      if (businessId) {
-        loadExpenseNames(businessId);
-      }
-    }, [businessId, loadExpenseNames])
+      loadExpenseNames();
+    }, [loadBusinesses, loadExpenseNames])
   );
 
   const businessOptions = useMemo(
@@ -112,7 +103,6 @@ export default function AddExpenseScreen({ navigation, route }) {
 
   function handleBusinessChange(newBizId) {
     setBusinessId(newBizId);
-    setExpenseNameId('');
   }
 
   async function handleSave() {
@@ -202,7 +192,7 @@ export default function AddExpenseScreen({ navigation, route }) {
 
         <TouchableOpacity
           style={styles.manageLink}
-          onPress={() => navigation.navigate('ExpenseNames', { businessId })}
+          onPress={() => navigation.navigate('ExpenseNames')}
         >
           <Icon name="add-circle-outline" size={16} color={colors.primaryAccent} />
           <Text style={styles.manageLinkText}>

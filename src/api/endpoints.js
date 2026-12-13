@@ -29,8 +29,18 @@ export const expenseApi = {
   remove: (id) => apiClient.delete(`/api/expenses/${id}`).then((r) => r.data),
 };
 
+export const incomeApi = {
+  list: (params) => apiClient.get('/api/incomes', { params }).then((r) => r.data),
+  preview: (payload) =>
+    apiClient.post('/api/incomes/preview', payload).then((r) => r.data),
+  create: (payload) => apiClient.post('/api/incomes', payload).then((r) => r.data),
+  update: (id, payload) => apiClient.put(`/api/incomes/${id}`, payload).then((r) => r.data),
+  remove: (id) => apiClient.delete(`/api/incomes/${id}`).then((r) => r.data),
+};
+
 export const reportApi = {
-  dashboard: () => apiClient.get('/api/reports/dashboard').then((r) => r.data),
+  dashboard: (params) =>
+    apiClient.get('/api/reports/dashboard', { params }).then((r) => r.data),
   summaryBundle: (params) =>
     apiClient.get('/api/reports/summary-bundle', { params }).then((r) => r.data),
   businessSummary: (params) =>
@@ -51,5 +61,6 @@ export const adminApi = {
   users: () => apiClient.get('/api/admin/users').then((r) => r.data),
   businesses: () => apiClient.get('/api/admin/businesses').then((r) => r.data),
   expenses: (params) => apiClient.get('/api/admin/expenses', { params }).then((r) => r.data),
+  incomes: (params) => apiClient.get('/api/admin/incomes', { params }).then((r) => r.data),
   reports: (params) => apiClient.get('/api/admin/reports', { params }).then((r) => r.data),
 };

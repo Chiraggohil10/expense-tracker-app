@@ -122,3 +122,12 @@ project.ext.vectoricons = [
     iconFontNames: [ 'Ionicons.ttf' ]
 ]
 apply from: file("../../node_modules/react-native-vector-icons/fonts.gradle")
+
+afterEvaluate {
+    tasks.matching { it.name.startsWith("createBundle") }.configureEach {
+        def envFile = file("../../.env")
+        if (envFile.exists()) {
+            inputs.file(envFile)
+        }
+    }
+}

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { businessApi } from '../api/endpoints';
+import { useBusiness } from '../context/BusinessContext';
 import { useToast } from '../context/ToastContext';
 import KeyboardScreen from '../components/KeyboardScreen';
 import FormInput from '../components/FormInput';
@@ -10,6 +11,7 @@ import { getErrorMessage } from '../utils/formatters';
 import { cardShadow, colors } from '../utils/theme';
 
 export default function AddEditBusinessScreen({ navigation, route }) {
+  const { refreshBusinesses } = useBusiness();
   const { showToast } = useToast();
   const existingBusiness = route?.params?.business || null;
   const isEditing = Boolean(existingBusiness);
@@ -38,6 +40,7 @@ export default function AddEditBusinessScreen({ navigation, route }) {
         await businessApi.create({ name: name.trim() });
         showToast('Business created successfully.', 'success');
       }
+      await refreshBusinesses();
       navigation.goBack();
     } catch (error) {
       showToast(getErrorMessage(error, 'Failed to save business'), 'error');

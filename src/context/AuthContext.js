@@ -36,8 +36,20 @@ export function AuthProvider({ children }) {
         ]);
 
         if (savedToken && savedUserJson && mounted) {
-          setToken(savedToken);
-          setUser(JSON.parse(savedUserJson));
+          try {
+            const parsedUser = JSON.parse(savedUserJson);
+            setToken(savedToken);
+            setUser(parsedUser);
+          } catch {
+            await AsyncStorage.multiRemove([TOKEN_STORAGE_KEY, USER_STORAGE_KEY]);
+            return;
+          }
+
+          if (mounted) {
+            setInitializing(false);
+          }
+
+          // Refresh profile in the background so cold server starts do not block startup.
           try {
             const me = await authApi.me();
             if (mounted && me?.user) {
@@ -47,6 +59,7 @@ export function AuthProvider({ children }) {
           } catch {
             // Keep cached user if offline; 401 is handled by interceptor
           }
+          return;
         }
       } finally {
         if (mounted) {

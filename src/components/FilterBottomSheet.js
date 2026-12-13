@@ -25,6 +25,7 @@ export default function FilterBottomSheet({
   businessOptions,
   userOptions,
   actionOptions,
+  actionLabel = 'Action Type',
   values,
   onApply,
   onReset,
@@ -116,7 +117,7 @@ export default function FilterBottomSheet({
 
             {actionOptions ? (
               <View style={styles.chipsBlock}>
-                <Text style={styles.chipsLabel}>Action Type</Text>
+                <Text style={styles.chipsLabel}>{actionLabel}</Text>
                 <View style={styles.chipsRow}>
                   {actionOptions.map((opt) => {
                     const active = (draft.action || '') === opt.value;

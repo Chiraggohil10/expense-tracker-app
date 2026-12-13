@@ -12,6 +12,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { adminApi, authApi, businessApi, expenseApi } from '../api/endpoints';
 import { useAuth } from '../context/AuthContext';
+import { useBusiness } from '../context/BusinessContext';
 import { useToast } from '../context/ToastContext';
 import FilterBottomSheet from '../components/FilterBottomSheet';
 import ExportPdfSheet from '../components/ExportPdfSheet';
@@ -33,6 +34,7 @@ const EMPTY_FILTERS = {
 
 export default function ExpenseHistoryScreen({ navigation }) {
   const { user, isAdmin } = useAuth();
+  const { selectedBusinessId, setSelectedBusinessId } = useBusiness();
   const { showToast } = useToast();
 
   const [expenses, setExpenses] = useState([]);
@@ -48,7 +50,18 @@ export default function ExpenseHistoryScreen({ navigation }) {
 
   const [filterSheetVisible, setFilterSheetVisible] = useState(false);
   const [pdfSheetVisible, setPdfSheetVisible] = useState(false);
-  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [filters, setFilters] = useState({
+    ...EMPTY_FILTERS,
+    businessId: selectedBusinessId,
+  });
+
+  useEffect(() => {
+    setFilters((prev) =>
+      prev.businessId === selectedBusinessId
+        ? prev
+        : { ...prev, businessId: selectedBusinessId }
+    );
+  }, [selectedBusinessId]);
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
 
@@ -369,8 +382,14 @@ export default function ExpenseHistoryScreen({ navigation }) {
         businessOptions={businessOptions}
         userOptions={userOptions}
         values={filters}
-        onApply={setFilters}
-        onReset={() => setFilters(EMPTY_FILTERS)}
+        onApply={(next) => {
+          setFilters(next);
+          setSelectedBusinessId(next.businessId || '');
+        }}
+        onReset={() => {
+          setFilters(EMPTY_FILTERS);
+          setSelectedBusinessId('');
+        }}
       />
 
       <ExportPdfSheet

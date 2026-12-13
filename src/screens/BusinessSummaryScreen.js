@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   RefreshControl,
   ScrollView,
@@ -11,6 +11,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { adminApi, authApi, businessApi, reportApi } from '../api/endpoints';
 import { useAuth } from '../context/AuthContext';
+import { useBusiness } from '../context/BusinessContext';
 import { useToast } from '../context/ToastContext';
 import FilterBottomSheet from '../components/FilterBottomSheet';
 import ExportPdfSheet from '../components/ExportPdfSheet';
@@ -31,6 +32,7 @@ const EMPTY_FILTERS = {
 
 export default function BusinessSummaryScreen() {
   const { isAdmin } = useAuth();
+  const { selectedBusinessId, setSelectedBusinessId } = useBusiness();
   const { showToast } = useToast();
 
   const [activeTab, setActiveTab] = useState('business');
@@ -39,9 +41,21 @@ export default function BusinessSummaryScreen() {
 
   const [filterSheetVisible, setFilterSheetVisible] = useState(false);
   const [pdfSheetVisible, setPdfSheetVisible] = useState(false);
-  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [filters, setFilters] = useState({
+    ...EMPTY_FILTERS,
+    businessId: selectedBusinessId,
+  });
+
+  useEffect(() => {
+    setFilters((prev) =>
+      prev.businessId === selectedBusinessId
+        ? prev
+        : { ...prev, businessId: selectedBusinessId }
+    );
+  }, [selectedBusinessId]);
 
   const [grandTotal, setGrandTotal] = useState(0);
+  const [financialOverview, setFinancialOverview] = useState(null);
   const [businessBreakdown, setBusinessBreakdown] = useState([]);
   const [userBreakdown, setUserBreakdown] = useState([]);
   const [dateBreakdown, setDateBreakdown] = useState([]);
@@ -96,12 +110,14 @@ export default function BusinessSummaryScreen() {
         if (isAdmin) {
           const reportsRes = await adminApi.reports(params);
           setGrandTotal(reportsRes.totals?.grandTotal || 0);
+          setFinancialOverview(reportsRes.financialOverview || null);
           setBusinessBreakdown(reportsRes.businessSummary || []);
           setUserBreakdown(reportsRes.userSummary || []);
           setDateBreakdown(reportsRes.dateSummary || []);
         } else {
           const bundle = await reportApi.summaryBundle(params);
           setGrandTotal(bundle.grandTotal || 0);
+          setFinancialOverview(bundle.financialOverview || null);
           setBusinessBreakdown(bundle.businesses || []);
           setUserBreakdown(bundle.users || []);
           setDateBreakdown(bundle.dates || []);
@@ -149,15 +165,27 @@ export default function BusinessSummaryScreen() {
   const tabs = isAdmin
     ? [
         { key: 'business', label: 'Business' },
-        { key: 'user', label: 'User' },
+        { key: 'user', label: 'Partners' },
         { key: 'date', label: 'Date' },
         { key: 'usersDir', label: 'Users' },
       ]
     : [
         { key: 'business', label: 'By Business' },
-        { key: 'user', label: 'By User' },
+        { key: 'user', label: 'Partners' },
         { key: 'date', label: 'By Date' },
       ];
+
+  const finTotals = financialOverview?.totals;
+  const finBusinesses = (financialOverview?.businessBreakdown || []).filter(
+    (biz) =>
+      !filters.userId ||
+      (biz.users || []).some(
+        (u) =>
+          u.userId === filters.userId &&
+          (u.invested > 0 || u.received > 0 || u.profitShare > 0)
+      )
+  );
+  const finUsers = financialOverview?.userFinancials || [];
 
   if (initialLoading) {
     return <LoadingView />;
@@ -168,8 +196,14 @@ export default function BusinessSummaryScreen() {
       <View style={styles.topPanel}>
         <View style={styles.grandRow}>
           <View style={styles.grandLeft}>
-            <Text style={styles.grandLabel}>Combined Business Total</Text>
+            <Text style={styles.grandLabel}>Total Spent / Investment</Text>
             <Text style={styles.grandValue}>{formatCurrency(grandTotal)}</Text>
+            {finTotals ? (
+              <Text style={styles.grandSub}>
+                Income: {formatCurrency(finTotals.totalIncome)} • Profit:{' '}
+                {formatCurrency(finTotals.profit)}
+              </Text>
+            ) : null}
           </View>
           <TouchableOpacity
             style={styles.pdfBtn}
@@ -236,83 +270,170 @@ export default function BusinessSummaryScreen() {
           }
         >
           {activeTab === 'business' ? (
-            !businessBreakdown.length ? (
+            !finBusinesses.length && !businessBreakdown.length ? (
               <View style={styles.emptyBox}>
                 <Icon name="pie-chart-outline" size={38} color={colors.textSecondary} />
-                <Text style={styles.emptyText}>No expenses found for this selection.</Text>
+                <Text style={styles.emptyText}>No records found for this selection.</Text>
               </View>
             ) : (
-              businessBreakdown.map((biz) => (
-                <View key={biz.businessId} style={[styles.card, cardShadow]}>
-                  <View style={styles.cardHeaderRow}>
-                    <Icon name="business-outline" size={18} color={colors.primary} />
-                    <Text style={styles.cardTitle}>{biz.businessName}</Text>
-                  </View>
+              finBusinesses.map((biz) => {
+                const visibleUsers = (biz.users || []).filter((u) =>
+                  filters.userId
+                    ? u.userId === filters.userId
+                    : u.invested > 0 || u.received > 0 || u.profitShare > 0
+                );
 
-                  <View style={styles.tableHeader}>
-                    <Text style={styles.colHeader}>User</Text>
-                    <Text style={styles.colHeader}>Total Expense</Text>
-                  </View>
-
-                  {(biz.users || []).map((u) => (
-                    <View key={u.userId} style={styles.tableRow}>
-                      <Text style={styles.rowText}>
-                        {u.userName} ({u.expenseCount})
-                      </Text>
-                      <Text style={styles.rowAmount}>
-                        {formatCurrency(u.totalAmount)}
-                      </Text>
+                return (
+                  <View key={biz.businessId} style={[styles.card, cardShadow]}>
+                    <View style={styles.cardHeaderRow}>
+                      <Icon name="business-outline" size={18} color={colors.primary} />
+                      <Text style={styles.cardTitle}>{biz.businessName}</Text>
                     </View>
-                  ))}
 
-                  <View style={styles.totalRow}>
-                    <Text style={styles.totalLabel}>Business Total</Text>
-                    <Text style={styles.totalAmount}>
-                      {formatCurrency(biz.businessTotal)}
-                    </Text>
+                    <View style={styles.metricsStrip}>
+                      <View style={styles.metricPill}>
+                        <Text style={styles.metricLabel}>Invested</Text>
+                        <Text style={styles.metricVal}>
+                          {formatCurrency(biz.totalExpense)}
+                        </Text>
+                      </View>
+                      <View style={styles.metricPill}>
+                        <Text style={styles.metricLabel}>Income</Text>
+                        <Text style={[styles.metricVal, { color: colors.success }]}>
+                          {formatCurrency(biz.totalIncome)}
+                        </Text>
+                      </View>
+                      <View style={styles.metricPill}>
+                        <Text style={styles.metricLabel}>
+                          {biz.profit > 0 ? 'Profit' : 'Pending Cost'}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.metricVal,
+                            {
+                              color:
+                                biz.profit > 0 ? colors.success : colors.primary,
+                            },
+                          ]}
+                        >
+                          {formatCurrency(
+                            biz.profit > 0 ? biz.profit : biz.remainingCost
+                          )}
+                        </Text>
+                      </View>
+                    </View>
+
+                    {biz.profit > 0 ? (
+                      <Text style={styles.profitNote}>
+                        Profit divided equally: {formatCurrency(biz.profitPerUser)} / partner
+                      </Text>
+                    ) : null}
+
+                    {biz.unassignedIncome > 0 ? (
+                      <Text style={styles.unassignedNote}>
+                        Pending Income Decision: {formatCurrency(biz.unassignedIncome)}
+                      </Text>
+                    ) : null}
+
+                    <View style={styles.tableHeader}>
+                      <Text style={styles.colHeader}>Partner</Text>
+                      <Text style={styles.colHeader}>Inv / Rec / Pending</Text>
+                    </View>
+
+                    {visibleUsers.map((u) => (
+                      <View key={u.userId} style={styles.tableRow}>
+                        <View>
+                          <Text style={styles.rowTextBold}>{u.userName}</Text>
+                          {u.profitShare > 0 ? (
+                            <Text style={styles.subText}>
+                              +{formatCurrency(u.profitShare)} profit share
+                            </Text>
+                          ) : null}
+                        </View>
+                        <View style={styles.rightCol}>
+                          <Text style={styles.rowText}>
+                            {formatCurrency(u.invested)} / {formatCurrency(u.received)}
+                          </Text>
+                          <Text
+                            style={[
+                              styles.pendText,
+                              {
+                                color:
+                                  u.pendingReceivable < 0
+                                    ? colors.danger
+                                    : u.pendingReceivable > 0
+                                    ? colors.primary
+                                    : colors.success,
+                              },
+                            ]}
+                          >
+                            {u.pendingReceivable < 0 ? 'Extra Taken' : 'Pending'}:{' '}
+                            {formatCurrency(Math.abs(u.pendingReceivable))}
+                          </Text>
+                        </View>
+                      </View>
+                    ))}
                   </View>
-                </View>
-              ))
+                );
+              })
             )
           ) : null}
 
           {activeTab === 'user' ? (
-            !userBreakdown.length ? (
+            !finUsers.length && !userBreakdown.length ? (
               <View style={styles.emptyBox}>
                 <Icon name="people-outline" size={38} color={colors.textSecondary} />
-                <Text style={styles.emptyText}>No user expenses found.</Text>
+                <Text style={styles.emptyText}>No partner data found.</Text>
               </View>
             ) : (
-              userBreakdown.map((u) => (
-                <View key={u.userId} style={[styles.card, cardShadow]}>
-                  <View style={styles.cardHeaderRow}>
-                    <Icon
-                      name="person-circle-outline"
-                      size={20}
-                      color={colors.primary}
-                    />
-                    <Text style={styles.cardTitle}>{u.userName}'s Summary</Text>
-                  </View>
+              finUsers
+                .filter((u) => !filters.userId || u.userId === filters.userId)
+                .map((u) => (
+                  <View key={u.userId} style={[styles.card, cardShadow]}>
+                    <View style={styles.cardHeaderRow}>
+                      <Icon
+                        name="person-circle-outline"
+                        size={20}
+                        color={colors.primary}
+                      />
+                      <Text style={styles.cardTitle}>{u.userName}'s Account</Text>
+                    </View>
 
-                  {(u.businesses || []).map((b) => (
-                    <View key={b.businessId} style={styles.tableRow}>
-                      <Text style={styles.rowText}>
-                        {b.businessName} ({b.expenseCount})
-                      </Text>
+                    <View style={styles.tableRow}>
+                      <Text style={styles.rowText}>Total Invested (Expenses)</Text>
                       <Text style={styles.rowAmount}>
-                        {formatCurrency(b.totalAmount)}
+                        {formatCurrency(u.invested)}
                       </Text>
                     </View>
-                  ))}
-
-                  <View style={styles.totalRow}>
-                    <Text style={styles.totalLabel}>User Total</Text>
-                    <Text style={styles.totalAmount}>
-                      {formatCurrency(u.userTotal)}
-                    </Text>
+                    <View style={styles.tableRow}>
+                      <Text style={styles.rowText}>Profit Share</Text>
+                      <Text style={[styles.rowAmount, { color: colors.success }]}>
+                        {formatCurrency(u.profitShare)}
+                      </Text>
+                    </View>
+                    <View style={styles.tableRow}>
+                      <Text style={styles.rowText}>Received from Income</Text>
+                      <Text style={[styles.rowAmount, { color: colors.success }]}>
+                        {formatCurrency(u.received)}
+                      </Text>
+                    </View>
+                    <View style={styles.totalRow}>
+                      <Text style={styles.totalLabel}>
+                        {u.pendingReceivable < 0
+                          ? 'Extra Taken'
+                          : 'Pending Receivable'}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.totalAmount,
+                          u.pendingReceivable < 0 && { color: colors.danger },
+                        ]}
+                      >
+                        {formatCurrency(Math.abs(u.pendingReceivable))}
+                      </Text>
+                    </View>
                   </View>
-                </View>
-              ))
+                ))
             )
           ) : null}
 
@@ -320,7 +441,7 @@ export default function BusinessSummaryScreen() {
             <View style={[styles.card, cardShadow]}>
               <View style={styles.cardHeaderRow}>
                 <Icon name="calendar-outline" size={18} color={colors.primary} />
-                <Text style={styles.cardTitle}>Date-wise Summary</Text>
+                <Text style={styles.cardTitle}>Date-wise Expenses</Text>
               </View>
 
               {!dateBreakdown.length ? (
@@ -373,8 +494,14 @@ export default function BusinessSummaryScreen() {
         businessOptions={businessOptions}
         userOptions={userOptions}
         values={filters}
-        onApply={setFilters}
-        onReset={() => setFilters(EMPTY_FILTERS)}
+        onApply={(next) => {
+          setFilters(next);
+          setSelectedBusinessId(next.businessId || '');
+        }}
+        onReset={() => {
+          setFilters(EMPTY_FILTERS);
+          setSelectedBusinessId('');
+        }}
       />
 
       <ExportPdfSheet
@@ -414,6 +541,7 @@ const styles = StyleSheet.create({
   },
   grandLeft: {
     flex: 1,
+    paddingRight: 8,
   },
   grandLabel: {
     fontSize: 12,
@@ -421,9 +549,15 @@ const styles = StyleSheet.create({
     color: colors.primary,
   },
   grandValue: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: '700',
     color: colors.primary,
+    marginTop: 2,
+  },
+  grandSub: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: colors.textSecondary,
     marginTop: 2,
   },
   pdfBtn: {
@@ -447,7 +581,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.primaryBorder,
-    paddingHorizontal: 12,
+    paddingHorizontal: 11,
     paddingVertical: 8,
     borderRadius: 8,
   },
@@ -515,6 +649,40 @@ const styles = StyleSheet.create({
     color: colors.text,
     marginLeft: 7,
   },
+  metricsStrip: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    backgroundColor: colors.background,
+    borderRadius: 8,
+    padding: 10,
+    marginBottom: 8,
+  },
+  metricPill: {
+    flex: 1,
+  },
+  metricLabel: {
+    fontSize: 11,
+    color: colors.textSecondary,
+    fontWeight: '600',
+  },
+  metricVal: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.text,
+    marginTop: 2,
+  },
+  profitNote: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.success,
+    marginBottom: 8,
+  },
+  unassignedNote: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.warning,
+    marginBottom: 8,
+  },
   tableHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -538,6 +706,19 @@ const styles = StyleSheet.create({
   rowText: {
     fontSize: 14,
     color: colors.text,
+  },
+  rowTextBold: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  rightCol: {
+    alignItems: 'flex-end',
+  },
+  pendText: {
+    fontSize: 12,
+    fontWeight: '700',
+    marginTop: 2,
   },
   subText: {
     fontSize: 12,

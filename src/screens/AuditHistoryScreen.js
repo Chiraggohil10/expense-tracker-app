@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   RefreshControl,
@@ -11,6 +11,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { adminApi, auditApi, authApi } from '../api/endpoints';
 import { useAuth } from '../context/AuthContext';
+import { useBusiness } from '../context/BusinessContext';
 import { useToast } from '../context/ToastContext';
 import FilterBottomSheet from '../components/FilterBottomSheet';
 import LoadingView from '../components/LoadingView';
@@ -23,6 +24,7 @@ import {
 import { cardShadow, colors } from '../utils/theme';
 
 const EMPTY_FILTERS = {
+  businessId: '',
   userId: '',
   action: '',
   startDate: '',
@@ -32,12 +34,14 @@ const EMPTY_FILTERS = {
 const ENTITY_TABS = [
   { key: '', label: 'All' },
   { key: 'EXPENSE', label: 'Expenses' },
-  { key: 'BUSINESS', label: 'Businesses' },
+  { key: 'INCOME', label: 'Incomes' },
+  { key: 'BUSINESS', label: 'Business' },
   { key: 'EXPENSE_NAME', label: 'Names' },
 ];
 
 const ENTITY_LABELS = {
   EXPENSE: 'Expense',
+  INCOME: 'Income',
   BUSINESS: 'Business',
   EXPENSE_NAME: 'Expense Name',
 };
@@ -45,6 +49,35 @@ const ENTITY_LABELS = {
 function renderDiffDetails(log) {
   const prev = log.previousData;
   const next = log.newData;
+
+  if (log.entityType === 'INCOME' && prev) {
+    if (log.action === 'DELETE') {
+      return (
+        <View style={styles.detailBox}>
+          <Text style={styles.detailText}>
+            Deleted: {prev.note} • {formatCurrency(prev.amount)} •{' '}
+            {formatDisplayDate(prev.date)} ({prev.allocation})
+          </Text>
+          {prev.businessName ? (
+            <Text style={styles.detailSub}>Business: {prev.businessName}</Text>
+          ) : null}
+        </View>
+      );
+    }
+
+    if (log.action === 'EDIT' && next) {
+      return (
+        <View style={styles.detailBox}>
+          <Text style={styles.detailText}>
+            Before: {prev.note} • {formatCurrency(prev.amount)} • {prev.allocation}
+          </Text>
+          <Text style={[styles.detailText, styles.afterText]}>
+            After: {next.note} • {formatCurrency(next.amount)} • {next.allocation}
+          </Text>
+        </View>
+      );
+    }
+  }
 
   if (log.entityType === 'EXPENSE' && prev) {
     if (log.action === 'DELETE') {
@@ -86,6 +119,7 @@ function renderDiffDetails(log) {
 
 export default function AuditHistoryScreen() {
   const { isAdmin } = useAuth();
+  const { businesses, selectedBusinessId, setSelectedBusinessId } = useBusiness();
   const { showToast } = useToast();
 
   const [logs, setLogs] = useState([]);
@@ -97,8 +131,19 @@ export default function AuditHistoryScreen() {
   const [usersList, setUsersList] = useState([]);
 
   const [entityType, setEntityType] = useState('');
-  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [filters, setFilters] = useState({
+    ...EMPTY_FILTERS,
+    businessId: selectedBusinessId,
+  });
   const [filterSheetVisible, setFilterSheetVisible] = useState(false);
+
+  useEffect(() => {
+    setFilters((prev) =>
+      prev.businessId === selectedBusinessId
+        ? prev
+        : { ...prev, businessId: selectedBusinessId }
+    );
+  }, [selectedBusinessId]);
 
   const [initialLoading, setInitialLoading] = useState(true);
   const [fetching, setFetching] = useState(false);
@@ -122,6 +167,9 @@ export default function AuditHistoryScreen() {
       }
       try {
         const params = { page: targetPage, limit: 20 };
+        if (filters.businessId && entityType !== 'EXPENSE_NAME') {
+          params.businessId = filters.businessId;
+        }
         if (entityType) {
           params.entityType = entityType;
         }
@@ -170,12 +218,18 @@ export default function AuditHistoryScreen() {
     }, [loadAuditLogs])
   );
 
+  const businessOptions = useMemo(
+    () => businesses.map((b) => ({ label: b.name, value: b._id })),
+    [businesses]
+  );
+
   const userOptions = useMemo(
     () => usersList.map((u) => ({ label: u.name, value: u._id })),
     [usersList]
   );
 
   const activeFilterCount = [
+    filters.businessId,
     filters.userId,
     filters.action,
     filters.startDate || filters.endDate,
@@ -341,6 +395,7 @@ export default function AuditHistoryScreen() {
         visible={filterSheetVisible}
         onClose={() => setFilterSheetVisible(false)}
         title="Filter Audit History"
+        businessOptions={businessOptions}
         userOptions={userOptions}
         actionOptions={[
           { label: 'All Actions', value: '' },
@@ -348,8 +403,14 @@ export default function AuditHistoryScreen() {
           { label: 'Deleted Only', value: 'DELETE' },
         ]}
         values={filters}
-        onApply={setFilters}
-        onReset={() => setFilters(EMPTY_FILTERS)}
+        onApply={(next) => {
+          setFilters(next);
+          setSelectedBusinessId(next.businessId || '');
+        }}
+        onReset={() => {
+          setFilters(EMPTY_FILTERS);
+          setSelectedBusinessId('');
+        }}
       />
     </View>
   );

@@ -228,19 +228,19 @@ class PdfGeneratorModule(private val reactContext: ReactApplicationContext) :
     }
     y += 62f
 
-    // User Receivable from Business Table (Kone Business Pase Thi Ketla Levana)
+    // User Receivable from Business Table
     val userSummaries: JSONArray = data.optJSONArray("userSummaries") ?: JSONArray()
     if (userSummaries.length() > 0) {
       ensureSpace(70f)
       canvas.drawText(
-          "Receivable from Business (Kone Business Pase Thi Ketla Levana)",
+          "Receivable from Business",
           margin,
           y + 10f,
           sectionPaint
       )
       y += 20f
 
-      val uColW = floatArrayOf(215f, 80f, 115f, contentWidth - 410f)
+      val uColW = floatArrayOf(185f, 70f, 110f, contentWidth - 365f)
       fillPaint.color = primaryColor
       canvas.drawRect(margin, y, margin + contentWidth, y + 22f, fillPaint)
       val uHeaders = arrayOf("User", "Entries", "Total Spent", "Receivable from Business")

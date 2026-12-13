@@ -3,6 +3,7 @@ import { StyleSheet, TouchableOpacity } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Ionicons';
 
 import { useAuth } from '../context/AuthContext';
@@ -15,6 +16,8 @@ import AddEditBusinessScreen from '../screens/AddEditBusinessScreen';
 import ExpenseNamesScreen from '../screens/ExpenseNamesScreen';
 import AddExpenseScreen from '../screens/AddExpenseScreen';
 import ExpenseHistoryScreen from '../screens/ExpenseHistoryScreen';
+import AddIncomeScreen from '../screens/AddIncomeScreen';
+import IncomeHistoryScreen from '../screens/IncomeHistoryScreen';
 import BusinessSummaryScreen from '../screens/BusinessSummaryScreen';
 import AuditHistoryScreen from '../screens/AuditHistoryScreen';
 import ProfileScreen from '../screens/ProfileScreen';
@@ -50,6 +53,7 @@ function getTabIcon(routeName, focused, color, size) {
 
 function MainTabs({ navigation }) {
   const { isAdmin } = useAuth();
+  const insets = useSafeAreaInsets();
 
   return (
     <Tab.Navigator
@@ -61,8 +65,8 @@ function MainTabs({ navigation }) {
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textSecondary,
         tabBarStyle: {
-          height: 60,
-          paddingBottom: 7,
+          height: 56 + Math.max(insets.bottom, 6),
+          paddingBottom: Math.max(insets.bottom, 6),
           paddingTop: 5,
           borderTopColor: colors.divider,
           backgroundColor: colors.surface,
@@ -174,6 +178,16 @@ export default function AppNavigator() {
             name="EditExpense"
             component={AddExpenseScreen}
             options={{ title: 'Edit Expense' }}
+          />
+          <Stack.Screen
+            name="AddIncome"
+            component={AddIncomeScreen}
+            options={{ title: 'Add Income' }}
+          />
+          <Stack.Screen
+            name="IncomeHistory"
+            component={IncomeHistoryScreen}
+            options={{ title: 'Income History' }}
           />
           <Stack.Screen
             name="Profile"

@@ -30,6 +30,7 @@ export default function SearchableSelect({
   disabled = false,
   iconName = 'list-outline',
   itemIconName = 'pricetag-outline',
+  compact = false,
 }) {
   const insets = useSafeAreaInsets();
   const [visible, setVisible] = useState(false);
@@ -98,29 +99,36 @@ export default function SearchableSelect({
       : Math.max(insets.bottom + 14, 22);
 
   return (
-    <View style={styles.wrapper}>
-      {label ? <Text style={styles.label}>{label}</Text> : null}
+    <View style={compact ? styles.compactWrapper : styles.wrapper}>
+      {label && !compact ? <Text style={styles.label}>{label}</Text> : null}
       <TouchableOpacity
-        style={[styles.trigger, disabled && styles.disabled]}
+        style={[
+          compact ? styles.compactTrigger : styles.trigger,
+          disabled && styles.disabled,
+        ]}
         onPress={() => !disabled && setVisible(true)}
         activeOpacity={0.7}
       >
         <Icon
           name={iconName}
-          size={18}
-          color={colors.primaryAccent}
-          style={styles.triggerIcon}
+          size={compact ? 15 : 18}
+          color={compact ? colors.primary : colors.primaryAccent}
+          style={compact ? styles.compactTriggerIcon : styles.triggerIcon}
         />
         <Text
           style={[
-            styles.triggerText,
+            compact ? styles.compactTriggerText : styles.triggerText,
             !selectedItem && !allowAllOption && styles.placeholderText,
           ]}
           numberOfLines={1}
         >
           {displayText}
         </Text>
-        <Icon name="chevron-down" size={18} color={colors.textSecondary} />
+        <Icon
+          name="chevron-down"
+          size={compact ? 15 : 18}
+          color={compact ? colors.primary : colors.textSecondary}
+        />
       </TouchableOpacity>
 
       <Modal
@@ -238,11 +246,35 @@ const styles = StyleSheet.create({
   wrapper: {
     marginBottom: 14,
   },
+  compactWrapper: {
+    marginBottom: 0,
+    maxWidth: 165,
+  },
   label: {
     fontSize: 13,
     fontWeight: '600',
     color: colors.text,
     marginBottom: 6,
+  },
+  compactTrigger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.primaryLight,
+    borderWidth: 1,
+    borderColor: colors.primaryBorder,
+    borderRadius: 20,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+  },
+  compactTriggerIcon: {
+    marginRight: 5,
+  },
+  compactTriggerText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: colors.primary,
+    marginRight: 4,
+    flexShrink: 1,
   },
   trigger: {
     flexDirection: 'row',

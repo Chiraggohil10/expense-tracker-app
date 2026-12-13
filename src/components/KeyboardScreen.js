@@ -19,8 +19,8 @@ export default function KeyboardScreen({
   return (
     <KeyboardAvoidingView
       style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? keyboardVerticalOffset : 80}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? keyboardVerticalOffset : 0}
     >
       <ScrollView
         style={styles.flex}

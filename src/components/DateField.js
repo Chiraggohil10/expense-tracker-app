@@ -33,7 +33,9 @@ export default function DateField({
       <View style={styles.row}>
         <TouchableOpacity
           style={styles.button}
-          onPress={() => setShowPicker(true)}
+          onPress={() =>
+            setShowPicker((prev) => (Platform.OS === 'ios' ? !prev : true))
+          }
           activeOpacity={0.7}
         >
           <Icon

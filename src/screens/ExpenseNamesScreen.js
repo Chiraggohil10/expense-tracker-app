@@ -14,9 +14,8 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Ionicons';
-import { businessApi, expenseNameApi } from '../api/endpoints';
+import { expenseNameApi } from '../api/endpoints';
 import { useToast } from '../context/ToastContext';
-import SearchableSelect from '../components/SearchableSelect';
 import FormInput from '../components/FormInput';
 import ActionButton from '../components/ActionButton';
 import ConfirmDialog from '../components/ConfirmDialog';
@@ -24,18 +23,14 @@ import LoadingView from '../components/LoadingView';
 import { getErrorMessage } from '../utils/formatters';
 import { cardShadow, colors } from '../utils/theme';
 
-export default function ExpenseNamesScreen({ route }) {
+export default function ExpenseNamesScreen() {
   const { showToast } = useToast();
   const insets = useSafeAreaInsets();
-  const initialBusinessId = route?.params?.businessId || '';
 
-  const [businesses, setBusinesses] = useState([]);
-  const [selectedBusinessId, setSelectedBusinessId] = useState(initialBusinessId);
   const [expenseNames, setExpenseNames] = useState([]);
   const [newName, setNewName] = useState('');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
-  const [fetchingNames, setFetchingNames] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const [editingItem, setEditingItem] = useState(null);
@@ -67,58 +62,21 @@ export default function ExpenseNamesScreen({ route }) {
     };
   }, [editingItem]);
 
-  const loadBusinesses = useCallback(async () => {
+  const loadExpenseNames = useCallback(async () => {
     try {
-      const res = await businessApi.list();
-      const list = res.businesses || [];
-      setBusinesses(list);
-      setSelectedBusinessId((prev) => {
-        if (prev && list.some((b) => b._id === prev)) {
-          return prev;
-        }
-        return list.length > 0 ? list[0]._id : '';
-      });
+      const res = await expenseNameApi.list();
+      setExpenseNames(res.expenseNames || []);
     } catch (error) {
-      showToast(getErrorMessage(error, 'Failed to load businesses'), 'error');
+      showToast(getErrorMessage(error, 'Failed to load expense names'), 'error');
     } finally {
       setLoading(false);
     }
   }, [showToast]);
 
-  const loadExpenseNames = useCallback(
-    async (bizId) => {
-      if (!bizId) {
-        setExpenseNames([]);
-        return;
-      }
-      setFetchingNames(true);
-      try {
-        const res = await expenseNameApi.list({ businessId: bizId });
-        setExpenseNames(res.expenseNames || []);
-      } catch (error) {
-        showToast(getErrorMessage(error, 'Failed to load expense names'), 'error');
-      } finally {
-        setFetchingNames(false);
-      }
-    },
-    [showToast]
-  );
-
   useFocusEffect(
     useCallback(() => {
-      loadBusinesses();
-    }, [loadBusinesses])
-  );
-
-  useEffect(() => {
-    if (selectedBusinessId) {
-      loadExpenseNames(selectedBusinessId);
-    }
-  }, [selectedBusinessId, loadExpenseNames]);
-
-  const businessOptions = useMemo(
-    () => businesses.map((b) => ({ label: b.name, value: b._id })),
-    [businesses]
+      loadExpenseNames();
+    }, [loadExpenseNames])
   );
 
   const filteredNames = useMemo(() => {
@@ -130,10 +88,6 @@ export default function ExpenseNamesScreen({ route }) {
   }, [expenseNames, search]);
 
   async function handleAdd() {
-    if (!selectedBusinessId) {
-      showToast('Please create and select a business first.', 'error');
-      return;
-    }
     if (!newName.trim()) {
       showToast('Enter an expense name (e.g. Petrol, Food).', 'error');
       return;
@@ -141,13 +95,10 @@ export default function ExpenseNamesScreen({ route }) {
 
     setSaving(true);
     try {
-      await expenseNameApi.create({
-        name: newName.trim(),
-        businessId: selectedBusinessId,
-      });
+      await expenseNameApi.create({ name: newName.trim() });
       setNewName('');
       showToast('Expense name added.', 'success');
-      await loadExpenseNames(selectedBusinessId);
+      await loadExpenseNames();
     } catch (error) {
       showToast(getErrorMessage(error, 'Cannot add expense name'), 'error');
     } finally {
@@ -166,7 +117,7 @@ export default function ExpenseNamesScreen({ route }) {
       setEditingItem(null);
       setEditValue('');
       showToast('Expense name updated.', 'success');
-      await loadExpenseNames(selectedBusinessId);
+      await loadExpenseNames();
     } catch (error) {
       showToast(getErrorMessage(error, 'Update failed'), 'error');
     } finally {
@@ -183,7 +134,7 @@ export default function ExpenseNamesScreen({ route }) {
       await expenseNameApi.remove(deleteTarget._id);
       showToast(`Deleted "${deleteTarget.name}"`, 'success');
       setDeleteTarget(null);
-      await loadExpenseNames(selectedBusinessId);
+      await loadExpenseNames();
     } catch (error) {
       setDeleteTarget(null);
       showToast(getErrorMessage(error, 'Cannot delete expense name'), 'error');
@@ -199,20 +150,13 @@ export default function ExpenseNamesScreen({ route }) {
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      keyboardVerticalOffset={80}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 80 : 0}
     >
       <View style={styles.topCard}>
-        <SearchableSelect
-          label="Business"
-          placeholder="Select a business"
-          items={businessOptions}
-          selectedValue={selectedBusinessId}
-          onSelect={setSelectedBusinessId}
-          searchable={false}
-          iconName="briefcase-outline"
-          itemIconName="business-outline"
-        />
+        <Text style={styles.helperNote}>
+          Common categories shared across all businesses.
+        </Text>
 
         <View style={styles.addRow}>
           <View style={styles.addInputWrap}>
@@ -250,16 +194,12 @@ export default function ExpenseNamesScreen({ route }) {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
-            !fetchingNames ? (
-              <View style={styles.emptyBox}>
-                <Icon name="pricetags-outline" size={34} color={colors.textSecondary} />
-                <Text style={styles.emptyText}>
-                  {selectedBusinessId
-                    ? 'No expense names added for this business yet.'
-                    : 'Create a business first to add expense names.'}
-                </Text>
-              </View>
-            ) : null
+            <View style={styles.emptyBox}>
+              <Icon name="pricetags-outline" size={34} color={colors.textSecondary} />
+              <Text style={styles.emptyText}>
+                No expense names added yet.
+              </Text>
+            </View>
           }
           renderItem={({ item }) => (
             <View style={[styles.itemRow, cardShadow]}>
@@ -294,7 +234,6 @@ export default function ExpenseNamesScreen({ route }) {
             </View>
           )}
         />
-        {fetchingNames ? <LoadingView overlay /> : null}
       </View>
 
       <Modal
@@ -385,6 +324,11 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
     borderBottomWidth: 1,
     borderBottomColor: colors.divider,
+  },
+  helperNote: {
+    fontSize: 12.5,
+    color: colors.textSecondary,
+    marginBottom: 10,
   },
   addRow: {
     flexDirection: 'row',

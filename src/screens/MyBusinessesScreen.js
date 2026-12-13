@@ -10,6 +10,7 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { businessApi } from '../api/endpoints';
+import { useBusiness } from '../context/BusinessContext';
 import { useToast } from '../context/ToastContext';
 import LoadingView from '../components/LoadingView';
 import ActionButton from '../components/ActionButton';
@@ -18,6 +19,7 @@ import { formatDisplayDate, getErrorMessage } from '../utils/formatters';
 import { cardShadow, colors } from '../utils/theme';
 
 export default function MyBusinessesScreen({ navigation }) {
+  const { refreshBusinesses } = useBusiness();
   const { showToast } = useToast();
   const [businesses, setBusinesses] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -53,6 +55,7 @@ export default function MyBusinessesScreen({ navigation }) {
       await businessApi.remove(deleteTarget._id);
       showToast(`Deleted "${deleteTarget.name}"`, 'success');
       setDeleteTarget(null);
+      refreshBusinesses();
       loadBusinesses();
     } catch (error) {
       setDeleteTarget(null);
