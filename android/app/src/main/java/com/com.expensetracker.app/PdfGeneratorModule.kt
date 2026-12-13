@@ -89,7 +89,6 @@ class PdfGeneratorModule(private val reactContext: ReactApplicationContext) :
     val textColor = Color.parseColor("#0F172A")
     val mutedColor = Color.parseColor("#64748B")
     val greenColor = Color.parseColor("#15803D")
-    val redColor = Color.parseColor("#DC2626")
 
     val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -133,6 +132,11 @@ class PdfGeneratorModule(private val reactContext: ReactApplicationContext) :
     }
     val cellBoldPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
       color = textColor
+      textSize = 9f
+      typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+    val greenBoldPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = greenColor
       textSize = 9f
       typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
     }
@@ -182,7 +186,7 @@ class PdfGeneratorModule(private val reactContext: ReactApplicationContext) :
     fillPaint.color = primaryColor
     canvas.drawRoundRect(RectF(margin, y, margin + contentWidth, y + 60f), 8f, 8f, fillPaint)
     canvas.drawText(
-        data.optString("title", "Expense & Settlement Report"),
+        data.optString("title", "Business Expense Report"),
         margin + 14f,
         y + 24f,
         titlePaint
@@ -210,8 +214,8 @@ class PdfGeneratorModule(private val reactContext: ReactApplicationContext) :
     val cardW = (contentWidth - cardGap * 2) / 3f
     val cards = listOf(
         Pair("TOTAL EXPENSES", data.optString("totalCount", "0") + " entries"),
-        Pair("TOTAL AMOUNT", data.optString("totalAmountFormatted", "₹0")),
-        Pair("PER PERSON SHARE", data.optString("perPersonShareFormatted", "-"))
+        Pair("TOTAL BUSINESS EXPENSE", data.optString("totalAmountFormatted", "₹0")),
+        Pair("MEMBERS", data.optString("userCount", "0") + " user(s)")
     )
     for (i in cards.indices) {
       val cx = margin + i * (cardW + cardGap)
@@ -224,21 +228,25 @@ class PdfGeneratorModule(private val reactContext: ReactApplicationContext) :
     }
     y += 62f
 
-    // User Summary & Balance Table
+    // User Receivable from Business Table (Kone Business Pase Thi Ketla Levana)
     val userSummaries: JSONArray = data.optJSONArray("userSummaries") ?: JSONArray()
     if (userSummaries.length() > 0) {
-      ensureSpace(64f)
-      canvas.drawText("User Spending & Balance (Kone Ketla Kharchya)", margin, y + 10f, sectionPaint)
+      ensureSpace(70f)
+      canvas.drawText(
+          "Receivable from Business (Kone Business Pase Thi Ketla Levana)",
+          margin,
+          y + 10f,
+          sectionPaint
+      )
       y += 20f
 
-      val uColW = floatArrayOf(155f, 55f, 100f, 100f, contentWidth - 410f)
+      val uColW = floatArrayOf(215f, 80f, 115f, contentWidth - 410f)
       fillPaint.color = primaryColor
       canvas.drawRect(margin, y, margin + contentWidth, y + 22f, fillPaint)
-      val uHeaders = arrayOf("User", "Entries", "Paid", "Equal Share", "Balance")
+      val uHeaders = arrayOf("User", "Entries", "Total Spent", "Receivable from Business")
       var ux = margin + 6f
       for (i in uHeaders.indices) {
-        val alignR = i >= 1
-        drawEllipsized(canvas, uHeaders[i], ux, y + 14.5f, uColW[i] - 12f, tableHeaderPaint, alignR)
+        drawEllipsized(canvas, uHeaders[i], ux, y + 14.5f, uColW[i] - 12f, tableHeaderPaint, i >= 1)
         ux += uColW[i]
       }
       y += 22f
@@ -252,55 +260,122 @@ class PdfGeneratorModule(private val reactContext: ReactApplicationContext) :
         }
         canvas.drawLine(margin, y + 21f, margin + contentWidth, y + 21f, strokePaint)
 
-        val balPaint = TextPaint(cellBoldPaint).apply {
-          color = when (item.optString("balanceType", "settled")) {
-            "receive" -> greenColor
-            "pay" -> redColor
-            else -> textColor
-          }
-        }
-
+        val totalFormatted = item.optString("totalFormatted", "₹0")
         val vals = arrayOf(
             item.optString("name", "-"),
             item.optString("count", "0"),
-            item.optString("paidFormatted", "₹0"),
-            item.optString("shareFormatted", "-"),
-            item.optString("balanceText", "Settled")
+            totalFormatted,
+            totalFormatted
         )
         var rx = margin + 6f
         for (i in vals.indices) {
-          val p = if (i == 4) balPaint else if (i == 0) cellBoldPaint else cellPaint
+          val p = when (i) {
+            0 -> cellBoldPaint
+            3 -> greenBoldPaint
+            else -> cellPaint
+          }
           drawEllipsized(canvas, vals[i], rx, y + 14f, uColW[i] - 12f, p, i >= 1)
           rx += uColW[i]
         }
         y += 21f
       }
-      y += 14f
+
+      // Total row
+      ensureSpace(24f)
+      fillPaint.color = lightBlue
+      canvas.drawRect(margin, y, margin + contentWidth, y + 22f, fillPaint)
+      canvas.drawRect(margin, y, margin + contentWidth, y + 22f, strokePaint)
+      canvas.drawText("TOTAL", margin + 6f, y + 14.5f, cellBoldPaint)
+      drawEllipsized(
+          canvas,
+          data.optString("totalCount", "0"),
+          margin + uColW[0] + 6f,
+          y + 14.5f,
+          uColW[1] - 12f,
+          cellBoldPaint,
+          true
+      )
+      drawEllipsized(
+          canvas,
+          data.optString("totalAmountFormatted", "₹0"),
+          margin + uColW[0] + uColW[1] + 6f,
+          y + 14.5f,
+          uColW[2] - 12f,
+          cellBoldPaint,
+          true
+      )
+      drawEllipsized(
+          canvas,
+          data.optString("totalAmountFormatted", "₹0"),
+          margin + uColW[0] + uColW[1] + uColW[2] + 6f,
+          y + 14.5f,
+          uColW[3] - 12f,
+          greenBoldPaint,
+          true
+      )
+      y += 34f
     }
 
-    // Settlements Box (Kone Kone Ketla Aapvana / Levana)
-    val settlements: JSONArray = data.optJSONArray("settlements") ?: JSONArray()
-    if (settlements.length() > 0) {
-      ensureSpace(44f)
-      canvas.drawText("Settlement Summary (Ketla Kone Levana / Aapvana)", margin, y + 10f, sectionPaint)
+    // Business-wise User Receivable Summary (if multiple businesses)
+    val businessSummaries: JSONArray = data.optJSONArray("businessSummaries") ?: JSONArray()
+    if (businessSummaries.length() > 1) {
+      ensureSpace(50f)
+      canvas.drawText("Business-wise Receivable Breakdown", margin, y + 10f, sectionPaint)
       y += 20f
 
-      for (idx in 0 until settlements.length()) {
-        ensureSpace(24f)
-        val row = settlements.getJSONObject(idx)
-        fillPaint.color = Color.parseColor("#FFFBEB")
-        val rect = RectF(margin, y, margin + contentWidth, y + 22f)
-        canvas.drawRoundRect(rect, 4f, 4f, fillPaint)
-        canvas.drawRoundRect(rect, 4f, 4f, strokePaint)
+      for (bIdx in 0 until businessSummaries.length()) {
+        val biz = businessSummaries.getJSONObject(bIdx)
+        val bUsers = biz.optJSONArray("users") ?: JSONArray()
+        ensureSpace(24f + bUsers.length() * 19f)
 
-        val fromName = row.optString("from", "")
-        val toName = row.optString("to", "")
-        val amt = row.optString("amountFormatted", "")
-        val text = "${idx + 1}.  $fromName  →  $toName  :  $amt   ($toName gets $amt from $fromName)"
-        drawEllipsized(canvas, text, margin + 10f, y + 14.5f, contentWidth - 20f, cellBoldPaint)
-        y += 26f
+        fillPaint.color = lightBlue
+        canvas.drawRect(margin, y, margin + contentWidth, y + 21f, fillPaint)
+        canvas.drawRect(margin, y, margin + contentWidth, y + 21f, strokePaint)
+        drawEllipsized(
+            canvas,
+            biz.optString("businessName", "Business"),
+            margin + 8f,
+            y + 14f,
+            contentWidth - 130f,
+            cellBoldPaint
+        )
+        drawEllipsized(
+            canvas,
+            "Total: ${biz.optString("totalFormatted", "₹0")}",
+            margin + contentWidth - 120f,
+            y + 14f,
+            112f,
+            cellBoldPaint,
+            true
+        )
+        y += 21f
+
+        for (uIdx in 0 until bUsers.length()) {
+          ensureSpace(19f)
+          val u = bUsers.getJSONObject(uIdx)
+          canvas.drawLine(margin, y + 19f, margin + contentWidth, y + 19f, strokePaint)
+          drawEllipsized(
+              canvas,
+              "${u.optString("name", "-")} (${u.optString("count", "0")} entries)",
+              margin + 16f,
+              y + 13f,
+              contentWidth - 150f,
+              cellPaint
+          )
+          drawEllipsized(
+              canvas,
+              u.optString("totalFormatted", "₹0"),
+              margin + contentWidth - 120f,
+              y + 13f,
+              112f,
+              greenBoldPaint,
+              true
+          )
+          y += 19f
+        }
+        y += 8f
       }
-      y += 8f
+      y += 6f
     }
 
     // Expense List Table

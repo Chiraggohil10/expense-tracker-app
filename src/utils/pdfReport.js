@@ -10,126 +10,90 @@ function round2(val) {
 }
 
 /**
- * Computes user spending totals and greedy settlement transfers (ketla kone levana/aapvana).
+ * Computes per-user and per-business totals (amount each user has to receive from the business).
+ * Does NOT split or settle between users.
  */
-export function computeSettlementReport(expenses = [], splitUsers = []) {
+export function computeBusinessExpenseReport(expenses = []) {
   const userMap = new Map();
-
-  splitUsers.forEach((u) => {
-    if (u?._id) {
-      userMap.set(u._id, {
-        userId: u._id,
-        name: u.name || 'User',
-        count: 0,
-        paid: 0,
-      });
-    }
-  });
-
+  const businessMap = new Map();
   let totalAmount = 0;
 
   expenses.forEach((exp) => {
     const amt = Number(exp.amount) || 0;
     totalAmount += amt;
 
-    const uid = exp.addedBy?._id || exp.addedBy;
+    const uid = exp.addedBy?._id || exp.addedBy || 'unknown';
     const uname = exp.addedBy?.name || 'User';
 
-    if (uid && !userMap.has(uid) && splitUsers.length === 0) {
-      userMap.set(uid, { userId: uid, name: uname, count: 0, paid: 0 });
+    if (!userMap.has(uid)) {
+      userMap.set(uid, { userId: uid, name: uname, count: 0, total: 0 });
     }
+    const uEntry = userMap.get(uid);
+    uEntry.count += 1;
+    uEntry.total += amt;
 
-    if (uid && userMap.has(uid)) {
-      const entry = userMap.get(uid);
-      entry.count += 1;
-      entry.paid += amt;
+    const bid = exp.businessId?._id || exp.businessId || 'unknown';
+    const bname = exp.businessId?.name || 'Business';
+    if (!businessMap.has(bid)) {
+      businessMap.set(bid, {
+        businessId: bid,
+        businessName: bname,
+        total: 0,
+        count: 0,
+        users: new Map(),
+      });
     }
+    const bEntry = businessMap.get(bid);
+    bEntry.count += 1;
+    bEntry.total += amt;
+    if (!bEntry.users.has(uid)) {
+      bEntry.users.set(uid, { userId: uid, name: uname, count: 0, total: 0 });
+    }
+    const buEntry = bEntry.users.get(uid);
+    buEntry.count += 1;
+    buEntry.total += amt;
   });
 
   totalAmount = round2(totalAmount);
-  const participants = Array.from(userMap.values());
-  const participantCount = participants.length;
-  const equalShare =
-    participantCount > 0 ? round2(totalAmount / participantCount) : 0;
 
-  const creditors = [];
-  const debtors = [];
-
-  const userSummaries = participants
-    .map((p) => {
-      const paid = round2(p.paid);
-      const net = round2(paid - equalShare);
-      let balanceType = 'settled';
-      let balanceText = 'Settled';
-
-      if (participantCount > 1) {
-        if (net > 0.01) {
-          balanceType = 'receive';
-          balanceText = `+${formatCurrency(net)} (Levana)`;
-          creditors.push({ name: p.name, rem: net });
-        } else if (net < -0.01) {
-          const owe = round2(Math.abs(net));
-          balanceType = 'pay';
-          balanceText = `-${formatCurrency(owe)} (Aapvana)`;
-          debtors.push({ name: p.name, rem: owe });
-        }
-      } else {
-        balanceText = formatCurrency(paid);
-      }
-
+  const userSummaries = Array.from(userMap.values())
+    .map((u) => {
+      const total = round2(u.total);
       return {
-        userId: p.userId,
-        name: p.name,
-        count: String(p.count),
-        paid,
-        paidFormatted: formatCurrency(paid),
-        shareFormatted: participantCount > 1 ? formatCurrency(equalShare) : '-',
-        net,
-        balanceType,
-        balanceText,
+        userId: u.userId,
+        name: u.name,
+        count: String(u.count),
+        total,
+        totalFormatted: formatCurrency(total),
       };
     })
-    .sort((a, b) => b.paid - a.paid);
+    .sort((a, b) => b.total - a.total);
 
-  creditors.sort((a, b) => b.rem - a.rem);
-  debtors.sort((a, b) => b.rem - a.rem);
-
-  const settlements = [];
-  let ci = 0;
-  let di = 0;
-
-  while (ci < creditors.length && di < debtors.length) {
-    const cred = creditors[ci];
-    const debt = debtors[di];
-    const transfer = round2(Math.min(cred.rem, debt.rem));
-
-    if (transfer > 0.01) {
-      settlements.push({
-        from: debt.name,
-        to: cred.name,
-        amount: transfer,
-        amountFormatted: formatCurrency(transfer),
-      });
-    }
-
-    cred.rem = round2(cred.rem - transfer);
-    debt.rem = round2(debt.rem - transfer);
-
-    if (cred.rem <= 0.01) {
-      ci += 1;
-    }
-    if (debt.rem <= 0.01) {
-      di += 1;
-    }
-  }
+  const businessSummaries = Array.from(businessMap.values())
+    .map((b) => ({
+      businessId: b.businessId,
+      businessName: b.businessName,
+      count: String(b.count),
+      total: round2(b.total),
+      totalFormatted: formatCurrency(round2(b.total)),
+      users: Array.from(b.users.values())
+        .map((u) => ({
+          userId: u.userId,
+          name: u.name,
+          count: String(u.count),
+          total: round2(u.total),
+          totalFormatted: formatCurrency(round2(u.total)),
+        }))
+        .sort((a, b2) => b2.total - a.total),
+    }))
+    .sort((a, b) => b.total - a.total);
 
   return {
     totalAmount,
     totalCount: expenses.length,
-    equalShare,
-    participantCount,
+    userCount: userSummaries.length,
     userSummaries,
-    settlements,
+    businessSummaries,
   };
 }
 
@@ -138,7 +102,6 @@ export function computeSettlementReport(expenses = [], splitUsers = []) {
  */
 export async function generateExpensePdf({
   expenses = [],
-  splitUsers = [],
   filterSummary = 'All Businesses • All Dates',
   mode = 'share',
 }) {
@@ -147,22 +110,17 @@ export async function generateExpensePdf({
     throw new Error('PDF generator is not available on this device');
   }
 
-  const report = computeSettlementReport(expenses, splitUsers);
+  const report = computeBusinessExpenseReport(expenses);
 
   const payload = {
-    title: 'Expense & Settlement Report',
+    title: 'Business Expense Report',
     filterSummary,
     generatedAt: formatDisplayDateTime(new Date().toISOString()),
     totalCount: String(report.totalCount),
     totalAmountFormatted: formatCurrency(report.totalAmount),
-    perPersonShareFormatted:
-      report.participantCount > 1
-        ? formatCurrency(report.equalShare)
-        : report.totalCount > 0
-        ? formatCurrency(report.totalAmount)
-        : '₹0',
+    userCount: String(report.userCount),
     userSummaries: report.userSummaries,
-    settlements: report.settlements,
+    businessSummaries: report.businessSummaries,
     expenses: expenses.map((exp) => ({
       date: formatDisplayDate(exp.createdAt),
       expenseName: exp.expenseName || '-',

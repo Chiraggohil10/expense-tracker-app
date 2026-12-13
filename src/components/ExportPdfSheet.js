@@ -1,8 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Modal,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -18,7 +17,7 @@ import { generateExpensePdf } from '../utils/pdfReport';
 import { colors } from '../utils/theme';
 
 /**
- * Bottom sheet to configure split participants and generate/share Expense + Settlement PDF.
+ * Bottom sheet to view or share the Expense List + Receivable from Business PDF report.
  */
 export default function ExportPdfSheet({
   visible,
@@ -30,25 +29,7 @@ export default function ExportPdfSheet({
 }) {
   const insets = useSafeAreaInsets();
   const { showToast } = useToast();
-
-  const [selectedUserIds, setSelectedUserIds] = useState([]);
   const [exportMode, setExportMode] = useState(null);
-
-  useEffect(() => {
-    if (visible) {
-      if (filters.userId) {
-        setSelectedUserIds([filters.userId]);
-      } else {
-        setSelectedUserIds(usersList.map((u) => u._id));
-      }
-    }
-  }, [visible, filters.userId, usersList]);
-
-  function toggleUser(uid) {
-    setSelectedUserIds((prev) =>
-      prev.includes(uid) ? prev.filter((id) => id !== uid) : [...prev, uid]
-    );
-  }
 
   function buildFilterDescription() {
     const parts = [];
@@ -57,6 +38,11 @@ export default function ExportPdfSheet({
       parts.push(`Business: ${found?.name || 'Selected'}`);
     } else {
       parts.push('Business: All');
+    }
+
+    if (filters.userId) {
+      const foundUser = usersList.find((u) => u._id === filters.userId);
+      parts.push(`User: ${foundUser?.name || 'Selected'}`);
     }
 
     if (filters.startDate || filters.endDate) {
@@ -77,11 +63,6 @@ export default function ExportPdfSheet({
   }
 
   async function handleExport(mode) {
-    if (selectedUserIds.length === 0 && usersList.length > 0) {
-      showToast('Select at least 1 user for the PDF report.', 'error');
-      return;
-    }
-
     setExportMode(mode);
     try {
       const params = {};
@@ -109,13 +90,8 @@ export default function ExportPdfSheet({
         return;
       }
 
-      const splitUsers = usersList.filter((u) =>
-        selectedUserIds.includes(u._id)
-      );
-
       await generateExpensePdf({
         expenses,
-        splitUsers,
         filterSummary: buildFilterDescription(),
         mode,
       });
@@ -170,47 +146,25 @@ export default function ExportPdfSheet({
             </TouchableOpacity>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false}>
-            <View style={styles.infoBox}>
-              <Text style={styles.infoLabel}>Included Scope</Text>
-              <Text style={styles.infoText}>{buildFilterDescription()}</Text>
-            </View>
+          <View style={styles.infoBox}>
+            <Text style={styles.infoLabel}>Included Scope</Text>
+            <Text style={styles.infoText}>{buildFilterDescription()}</Text>
+          </View>
 
-            <Text style={styles.sectionLabel}>
-              Split Settlement Among Users (Ketla Kone Levana)
-            </Text>
-            <Text style={styles.sectionSub}>
-              Select users to calculate equal share and who pays whom in the PDF:
-            </Text>
-
-            <View style={styles.chipsWrap}>
-              {usersList.map((u) => {
-                const selected = selectedUserIds.includes(u._id);
-                return (
-                  <TouchableOpacity
-                    key={u._id}
-                    style={[styles.userChip, selected && styles.userChipActive]}
-                    onPress={() => toggleUser(u._id)}
-                    activeOpacity={0.75}
-                  >
-                    <Icon
-                      name={selected ? 'checkmark-circle' : 'ellipse-outline'}
-                      size={16}
-                      color={selected ? '#FFFFFF' : colors.textSecondary}
-                    />
-                    <Text
-                      style={[
-                        styles.userChipText,
-                        selected && styles.userChipTextActive,
-                      ]}
-                    >
-                      {u.name}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
+          <View style={styles.includesList}>
+            <View style={styles.includeRow}>
+              <Icon name="checkmark-circle" size={17} color={colors.success} />
+              <Text style={styles.includeText}>
+                Receivable from Business (each user's total spent)
+              </Text>
             </View>
-          </ScrollView>
+            <View style={styles.includeRow}>
+              <Icon name="checkmark-circle" size={17} color={colors.success} />
+              <Text style={styles.includeText}>
+                Complete Expense List (Date, Name, Business, Added By, Amount)
+              </Text>
+            </View>
+          </View>
 
           <View style={styles.footerRow}>
             <ActionButton
@@ -250,7 +204,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
-    maxHeight: '80%',
     paddingHorizontal: 18,
     paddingTop: 10,
   },
@@ -294,7 +247,7 @@ const styles = StyleSheet.create({
     borderColor: colors.primaryBorder,
     borderRadius: 10,
     padding: 12,
-    marginBottom: 16,
+    marginBottom: 14,
   },
   infoLabel: {
     fontSize: 11.5,
@@ -307,46 +260,19 @@ const styles = StyleSheet.create({
     color: colors.text,
     lineHeight: 18,
   },
-  sectionLabel: {
-    fontSize: 13.5,
-    fontWeight: '700',
-    color: colors.text,
-    marginBottom: 3,
-  },
-  sectionSub: {
-    fontSize: 12.5,
-    color: colors.textSecondary,
-    marginBottom: 10,
-  },
-  chipsWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+  includesList: {
     marginBottom: 16,
   },
-  userChip: {
+  includeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    marginRight: 8,
     marginBottom: 8,
   },
-  userChipActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  userChipText: {
+  includeText: {
     fontSize: 13,
-    fontWeight: '600',
-    color: colors.text,
-    marginLeft: 6,
-  },
-  userChipTextActive: {
-    color: '#FFFFFF',
+    color: colors.textSecondary,
+    marginLeft: 8,
+    flex: 1,
   },
   footerRow: {
     flexDirection: 'row',
