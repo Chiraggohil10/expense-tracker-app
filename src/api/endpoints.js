@@ -39,6 +39,8 @@ export const reportApi = {
     apiClient.get('/api/reports/user-summary', { params }).then((r) => r.data),
   dateSummary: (params) =>
     apiClient.get('/api/reports/date-summary', { params }).then((r) => r.data),
+  pdfData: (params) =>
+    apiClient.get('/api/reports/pdf-data', { params }).then((r) => r.data),
 };
 
 export const auditApi = {

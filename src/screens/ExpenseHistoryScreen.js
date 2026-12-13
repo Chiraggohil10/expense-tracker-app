@@ -14,6 +14,7 @@ import { adminApi, authApi, businessApi, expenseApi } from '../api/endpoints';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import FilterBottomSheet from '../components/FilterBottomSheet';
+import ExportPdfSheet from '../components/ExportPdfSheet';
 import ConfirmDialog from '../components/ConfirmDialog';
 import LoadingView from '../components/LoadingView';
 import {
@@ -46,6 +47,7 @@ export default function ExpenseHistoryScreen({ navigation }) {
   const [usersList, setUsersList] = useState([]);
 
   const [filterSheetVisible, setFilterSheetVisible] = useState(false);
+  const [pdfSheetVisible, setPdfSheetVisible] = useState(false);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -211,6 +213,15 @@ export default function ExpenseHistoryScreen({ navigation }) {
           </View>
 
           <TouchableOpacity
+            style={styles.pdfBtn}
+            onPress={() => setPdfSheetVisible(true)}
+            activeOpacity={0.75}
+          >
+            <Icon name="document-text-outline" size={18} color="#FFFFFF" />
+            <Text style={styles.pdfBtnText}>PDF</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
             style={[
               styles.filterBtn,
               activeFilterCount > 0 && styles.filterBtnActive,
@@ -229,7 +240,7 @@ export default function ExpenseHistoryScreen({ navigation }) {
                 activeFilterCount > 0 && styles.filterBtnTextActive,
               ]}
             >
-              {activeFilterCount > 0 ? `Filters (${activeFilterCount})` : 'Filter'}
+              {activeFilterCount > 0 ? `${activeFilterCount}` : 'Filter'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -362,6 +373,15 @@ export default function ExpenseHistoryScreen({ navigation }) {
         onReset={() => setFilters(EMPTY_FILTERS)}
       />
 
+      <ExportPdfSheet
+        visible={pdfSheetVisible}
+        onClose={() => setPdfSheetVisible(false)}
+        filters={filters}
+        search={debouncedSearch}
+        businesses={businesses}
+        usersList={usersList}
+      />
+
       <ConfirmDialog
         visible={Boolean(deleteTarget)}
         title="Delete Expense"
@@ -421,6 +441,21 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     fontSize: 14,
     color: colors.text,
+  },
+  pdfBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.success,
+    paddingHorizontal: 11,
+    minHeight: 42,
+    borderRadius: 8,
+    marginRight: 6,
+  },
+  pdfBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 13,
+    marginLeft: 4,
   },
   filterBtn: {
     flexDirection: 'row',

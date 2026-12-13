@@ -13,6 +13,7 @@ import { adminApi, authApi, businessApi, reportApi } from '../api/endpoints';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import FilterBottomSheet from '../components/FilterBottomSheet';
+import ExportPdfSheet from '../components/ExportPdfSheet';
 import LoadingView from '../components/LoadingView';
 import {
   formatCurrency,
@@ -37,6 +38,7 @@ export default function BusinessSummaryScreen() {
   const [usersList, setUsersList] = useState([]);
 
   const [filterSheetVisible, setFilterSheetVisible] = useState(false);
+  const [pdfSheetVisible, setPdfSheetVisible] = useState(false);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
 
   const [grandTotal, setGrandTotal] = useState(0);
@@ -170,6 +172,14 @@ export default function BusinessSummaryScreen() {
             <Text style={styles.grandValue}>{formatCurrency(grandTotal)}</Text>
           </View>
           <TouchableOpacity
+            style={styles.pdfBtn}
+            onPress={() => setPdfSheetVisible(true)}
+            activeOpacity={0.75}
+          >
+            <Icon name="document-text-outline" size={17} color="#FFFFFF" />
+            <Text style={styles.pdfBtnText}>PDF</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
             style={[
               styles.filterBtn,
               activeFilterCount > 0 && styles.filterBtnActive,
@@ -188,7 +198,7 @@ export default function BusinessSummaryScreen() {
                 activeFilterCount > 0 && styles.filterBtnTextActive,
               ]}
             >
-              {activeFilterCount > 0 ? `Filters (${activeFilterCount})` : 'Filter'}
+              {activeFilterCount > 0 ? `${activeFilterCount}` : 'Filter'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -366,6 +376,14 @@ export default function BusinessSummaryScreen() {
         onApply={setFilters}
         onReset={() => setFilters(EMPTY_FILTERS)}
       />
+
+      <ExportPdfSheet
+        visible={pdfSheetVisible}
+        onClose={() => setPdfSheetVisible(false)}
+        filters={filters}
+        businesses={businesses}
+        usersList={usersList}
+      />
     </View>
   );
 }
@@ -407,6 +425,21 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.primary,
     marginTop: 2,
+  },
+  pdfBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.success,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 8,
+    marginRight: 6,
+  },
+  pdfBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 13,
+    marginLeft: 4,
   },
   filterBtn: {
     flexDirection: 'row',
